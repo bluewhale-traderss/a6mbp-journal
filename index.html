@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlueWhale — A6MBP Trading Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0f0d;
+  --bg2: #111a15;
+  --bg3: #162019;
+  --bg4: #1c2a1f;
+  --border: #1f3025;
+  --border2: #2a3d2f;
+  --profit: #228B22;
+  --profit-dim: #1a6b1a;
+  --profit-glow: rgba(34,139,34,0.15);
+  --loss: #8B0000;
+  --loss-dim: #6b0000;
+  --loss-glow: rgba(139,0,0,0.15);
+  --open: #2a3d2f;
+  --text: #e8f0ea;
+  --text2: #8fa896;
+  --text3: #556b5c;
+  --accent: #3ddc84;
+  --accent-dim: rgba(61,220,132,0.1);
+  --gold: #c9a84c;
+  --gold-dim: rgba(201,168,76,0.1);
+  --font: 'Inter', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+/* LAYOUT */
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+.topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 24px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--accent), var(--profit)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.logo-text { font-weight: 600; font-size: 15px; letter-spacing: -0.3px; }
+.logo-sub { font-size: 11px; color: var(--text3); font-weight: 400; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.save-status { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 5px; }
+.save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid; font-family: var(--font); transition: all .15s; }
+.btn-ghost { background: transparent; border-color: var(--border2); color: var(--text2); }
+.btn-ghost:hover { background: var(--bg3); color: var(--text); }
+.btn-accent { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.btn-accent:hover { background: var(--accent); color: var(--bg); }
+.btn-danger { background: var(--loss-glow); border-color: var(--loss); color: #e05555; }
+
+/* NAV TABS */
+.part-nav { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; }
+.part-tab { padding: 12px 18px; font-size: 12px; font-weight: 500; color: var(--text3); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all .15s; user-select: none; }
+.part-tab:hover { color: var(--text2); }
+.part-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.part-tab .tab-badge { display: inline-block; margin-left: 6px; font-size: 10px; padding: 1px 5px; border-radius: 100px; background: var(--bg4); color: var(--text3); font-family: var(--mono); }
+.part-tab.active .tab-badge { background: var(--accent-dim); color: var(--accent); }
+
+/* MAIN */
+.main { padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+/* PART HEADER */
+.part-header { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 16px; }
+.part-title { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 4px; }
+.part-title span { color: var(--accent); }
+.part-subtitle { font-size: 13px; color: var(--text2); }
+.part-metrics { display: flex; gap: 32px; align-items: center; }
+.pm { text-align: right; }
+.pm-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+.pm-value { font-size: 18px; font-weight: 600; font-family: var(--mono); }
+.pm-value.green { color: var(--profit); }
+.pm-value.red { color: var(--loss); }
+.pm-value.gold { color: var(--gold); }
+
+/* STATS ROW */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.stat-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
+.stat-value { font-size: 20px; font-weight: 600; font-family: var(--mono); color: var(--text); }
+.stat-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.stat-card.highlight { border-color: var(--accent); background: var(--accent-dim); }
+.stat-card.highlight .stat-value { color: var(--accent); }
+
+/* EDGE METER */
+.edge-bar-wrap { height: 5px; background: var(--border); border-radius: 100px; margin-top: 6px; overflow: hidden; }
+.edge-bar { height: 100%; border-radius: 100px; transition: width .4s; }
+
+/* PROGRESS */
+.progress-section { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; }
+.progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.progress-label { font-size: 12px; font-weight: 500; color: var(--text2); }
+.progress-count { font-size: 12px; font-family: var(--mono); color: var(--text3); }
+.progress-track { height: 6px; background: var(--bg4); border-radius: 100px; overflow: hidden; position: relative; }
+.progress-fill { height: 100%; border-radius: 100px; transition: width .4s; }
+.progress-fill.profit { background: var(--profit); }
+.progress-fill.loss { background: var(--loss); }
+.progress-markers { display: flex; justify-content: space-between; margin-top: 5px; }
+.progress-marker { font-size: 10px; color: var(--text3); }
+
+/* CHAPTERS */
+.chapters-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+@media (max-width: 700px) { .chapters-grid { grid-template-columns: 1fr; } }
+.chapter-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.chapter-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.chapter-name { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--text2); }
+.chapter-edge { font-size: 11px; font-family: var(--mono); }
+.chapter-body { padding: 14px 16px; }
+.trade-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.circle { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--border2); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; transition: transform .1s, border-color .15s, background .15s; user-select: none; position: relative; }
+.circle:hover { transform: scale(1.12); }
+.circle.profit { background: var(--profit-glow); border-color: var(--profit); color: var(--profit); }
+.circle.loss { background: var(--loss-glow); border-color: var(--loss); color: var(--loss); }
+.circle.has-journal::after { content: ''; position: absolute; top: 1px; right: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+.chapter-stats { display: flex; gap: 12px; }
+.ch-stat { font-size: 11px; }
+.ch-stat span { font-family: var(--mono); font-weight: 600; }
+.ch-stat .w { color: var(--profit); }
+.ch-stat .l { color: var(--loss); }
+.ch-stat .o { color: var(--text3); }
+
+/* JOURNAL DRAWER */
+.journal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 200; display: none; }
+.journal-overlay.open { display: block; }
+.journal-drawer { position: fixed; right: 0; top: 0; bottom: 0; width: min(480px, 100vw); background: var(--bg2); border-left: 1px solid var(--border); z-index: 201; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .25s ease; }
+.journal-drawer.open { transform: translateX(0); }
+.drawer-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.drawer-title { font-size: 14px; font-weight: 600; }
+.drawer-trade-num { font-size: 11px; font-family: var(--mono); color: var(--text3); margin-top: 2px; }
+.drawer-close { width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--bg4); border: 1px solid var(--border); color: var(--text2); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.drawer-close:hover { background: var(--loss-glow); color: var(--loss); }
+.drawer-body { flex: 1; overflow-y: auto; padding: 20px; }
+.drawer-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
+.field input, .field select, .field textarea { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 8px 10px; color: var(--text); font-family: var(--font); font-size: 13px; transition: border-color .15s; outline: none; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+.field textarea { resize: vertical; min-height: 80px; }
+.field select option { background: var(--bg2); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.outcome-picker { display: flex; gap: 8px; margin-bottom: 14px; }
+.outcome-btn { flex: 1; padding: 9px; border-radius: var(--radius-sm); border: 1.5px solid var(--border2); background: transparent; color: var(--text2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s; font-family: var(--font); }
+.outcome-btn.profit.active { background: var(--profit-glow); border-color: var(--profit); color: var(--profit); }
+.outcome-btn.loss.active { background: var(--loss-glow); border-color: var(--loss); color: var(--loss); }
+.outcome-btn.open.active { background: var(--bg4); border-color: var(--border2); color: var(--text2); }
+.divider-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin: 16px 0 12px; display: flex; align-items: center; gap: 8px; }
+.divider-label::before, .divider-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* PERFORMANCE CHART */
+.chart-section { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+.chart-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.chart-title { font-size: 14px; font-weight: 600; }
+.chart-subtitle { font-size: 12px; color: var(--text3); margin-top: 2px; }
+.chart-wrap { position: relative; height: 220px; }
+
+/* MATH PANEL */
+.math-panel { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; }
+.math-panel h3 { font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 12px; }
+.math-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.math-row:last-child { border-bottom: none; }
+.math-row .mk { color: var(--text2); }
+.math-row .mv { font-family: var(--mono); font-weight: 500; }
+.math-row .mv.green { color: var(--profit); }
+.math-row .mv.red { color: var(--loss); }
+.math-row .mv.gold { color: var(--gold); }
+
+/* PARTS OVERVIEW */
+.parts-overview { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 20px; }
+.parts-overview-header { padding: 14px 20px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; }
+.parts-table { width: 100%; border-collapse: collapse; }
+.parts-table th { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; padding: 10px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+.parts-table td { padding: 10px 16px; font-size: 12px; border-bottom: 1px solid var(--border); }
+.parts-table tr:last-child td { border-bottom: none; }
+.parts-table tr:hover td { background: var(--bg3); cursor: pointer; }
+.parts-table .mono { font-family: var(--mono); }
+.parts-table .green { color: var(--profit); }
+.parts-table .red { color: var(--loss); }
+.parts-table .gold { color: var(--gold); }
+.part-row-active td { background: var(--accent-dim) !important; }
+.mini-prog { height: 4px; background: var(--bg4); border-radius: 100px; overflow: hidden; margin-top: 4px; width: 80px; }
+.mini-prog-fill { height: 100%; background: var(--profit); border-radius: 100px; }
+
+/* EXPORT MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 300; display: none; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); width: min(480px, 100%); padding: 24px; }
+.modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.modal p { font-size: 13px; color: var(--text2); margin-bottom: 16px; line-height: 1.6; }
+.modal-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.step-box { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 10px; }
+.step-num { font-size: 10px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 4px; }
+.step-text { font-size: 13px; color: var(--text); line-height: 1.6; }
+.step-code { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 8px 10px; border-radius: var(--radius-sm); margin-top: 6px; color: var(--accent); word-break: break-all; }
+.tag { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.tag.completed { background: var(--profit-glow); color: var(--profit); border: 1px solid var(--profit); }
+.tag.active { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent); }
+.tag.locked { background: var(--bg4); color: var(--text3); border: 1px solid var(--border); }
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px 16px; font-size: 13px; z-index: 500; transform: translateY(80px); opacity: 0; transition: all .25s; pointer-events: none; }
+.toast.show { transform: translateY(0); opacity: 1; }
+.rules-section { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; }
+.rules-section h3 { font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 12px; }
+.rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 600px) { .rules-grid { grid-template-columns: 1fr; } }
+.rule-field { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
+.rule-num { font-size: 10px; color: var(--text3); font-family: var(--mono); flex-shrink: 0; }
+.rule-input { background: transparent; border: none; outline: none; color: var(--text); font-family: var(--font); font-size: 12px; width: 100%; }
+.section-gap { margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-icon">🐋</div>
+    <div>
+      <div class="logo-text">BlueWhale Traders</div>
+      <div class="logo-sub">A6MBP — The Tahir Protocol</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="save-status"><div class="save-dot"></div><span id="save-status-text">Auto-saved</span></div>
+    <button class="btn btn-ghost" onclick="openExportModal()">⬇ Export</button>
+    <button class="btn btn-ghost" onclick="importData()">⬆ Import</button>
+    <button class="btn btn-accent" onclick="openDeployModal()">🚀 Deploy Guide</button>
+  </div>
+</header>
+
+<!-- PART TABS -->
+<nav class="part-nav" id="part-nav"></nav>
+
+<!-- MAIN -->
+<main class="main" id="main-content"></main>
+
+</div>
+
+<!-- JOURNAL DRAWER -->
+<div class="journal-overlay" id="journal-overlay" onclick="closeJournal()"></div>
+<div class="journal-drawer" id="journal-drawer">
+  <div class="drawer-header">
+    <div>
+      <div class="drawer-title" id="drawer-title">Trade Journal</div>
+      <div class="drawer-trade-num" id="drawer-trade-num"></div>
+    </div>
+    <button class="drawer-close" onclick="closeJournal()">✕</button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+  <div class="drawer-footer">
+    <button class="btn btn-accent" style="flex:1" onclick="saveJournalEntry()">Save Entry</button>
+    <button class="btn btn-ghost" onclick="closeJournal()">Cancel</button>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <h3>Export Journal Data</h3>
+    <p>Download your complete journal as a JSON backup file. Store it safely — you can import it anytime to restore all your data.</p>
+    <div class="modal-buttons">
+      <button class="btn btn-accent" onclick="doExport()">⬇ Download JSON backup</button>
+      <button class="btn btn-ghost" onclick="closeModal('export-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEPLOY MODAL -->
+<div class="modal-overlay" id="deploy-modal">
+  <div class="modal" style="max-height:90vh;overflow-y:auto;">
+    <h3>🚀 Deploy to GitHub Pages</h3>
+    <p>Make your journal accessible from any device, anywhere — free forever.</p>
+    <div class="step-box">
+      <div class="step-num">Step 1</div>
+      <div class="step-text">First export your journal file by clicking <strong>Export → Download JSON backup</strong>. This is your data.</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">Step 2</div>
+      <div class="step-text">Go to <strong>github.com</strong> and create a free account. Then create a new repository named:</div>
+      <div class="step-code">a6mbp-journal</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">Step 3</div>
+      <div class="step-text">Click <strong>Add file → Create new file</strong>. Name it <code>index.html</code>. Paste the entire HTML of this dashboard into it. Commit.</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">Step 4</div>
+      <div class="step-text">Go to <strong>Settings → Pages → Source → Deploy from branch → main</strong>. Save.</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">Step 5</div>
+      <div class="step-text">Your journal is now live at:</div>
+      <div class="step-code">https://yourusername.github.io/a6mbp-journal</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">Data safety note</div>
+      <div class="step-text">Your trade data is saved in your <strong>browser's localStorage</strong> on each device. Use the Export/Import buttons to sync between devices or back up before clearing your browser. Your data never touches any server.</div>
+    </div>
+    <div style="margin-top:14px;">
+      <button class="btn btn-ghost" onclick="closeModal('deploy-modal')" style="width:100%">Got it</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="import-input" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA STRUCTURE
+// ═══════════════════════════════════════════════
+const PARTS_CONFIG = [
+  { id:1, risk:10000,    reward:30000,    label:'Part 1 — Foundation' },
+  { id:2, risk:40000,    reward:120000,   label:'Part 2 — Builder' },
+  { id:3, risk:160000,   reward:480000,   label:'Part 3 — Momentum' },
+  { id:4, risk:640000,   reward:1920000,  label:'Part 4 — Accelerator' },
+  { id:5, risk:2560000,  reward:7680000,  label:'Part 5 — Compounding' },
+  { id:6, risk:10240000, reward:30720000, label:'Part 6 — Endgame' },
+];
+const CHAPTERS = 4;
+const TRADES_PER_CH = 20;
+const TOTAL_TRADES = 80; // per part
+const WIN_TARGET = 8;    // per chapter
+const LOSS_EXPECTED = 12;// per chapter
+const EDGE_TARGET = 40;  // %
+
+const DEFAULT_RULES = [
+  'XAUUSD scalping only',
+  'Edge ≥ 40% before entry',
+  'Fixed RRR 1:3 — no exceptions',
+  '4 confluence rules must be met',
+  'No revenge trading after losses',
+  'London / New York session only',
+];
+
+function freshPartData(partId) {
+  const cfg = PARTS_CONFIG[partId-1];
+  return {
+    trades: Array(TOTAL_TRADES).fill(null).map((_,i) => ({
+      state: 'open',
+      pair: 'XAUUSD',
+      lot: '0.01',
+      entry: '',
+      sl: '',
+      tp: '',
+      session: '',
+      time: '',
+      confluence: '',
+      notes: '',
+      date: '',
+    })),
+    rules: [...DEFAULT_RULES],
+    performanceLog: [], // [{date, wins, losses, capital}]
+  };
+}
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let activePart = 1;
+let activeJournalTrade = null; // {partId, tradeIdx}
+let chart = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('bluewhale_a6mbp');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  const state = { parts: {} };
+  PARTS_CONFIG.forEach(p => { state.parts[p.id] = freshPartData(p.id); });
+  return state;
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('bluewhale_a6mbp', JSON.stringify(state));
+    document.getElementById('save-status-text').textContent = 'Saved ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  } catch(e) {}
+}
+
+let state = loadState();
+// Ensure all parts exist
+PARTS_CONFIG.forEach(p => {
+  if (!state.parts[p.id]) state.parts[p.id] = freshPartData(p.id);
+  if (!state.parts[p.id].rules) state.parts[p.id].rules = [...DEFAULT_RULES];
+});
+
+// ═══════════════════════════════════════════════
+// MATH HELPERS
+// ═══════════════════════════════════════════════
+function partStats(partId) {
+  const cfg = PARTS_CONFIG[partId-1];
+  const trades = state.parts[partId].trades;
+  const wins = trades.filter(t=>t.state==='profit').length;
+  const losses = trades.filter(t=>t.state==='loss').length;
+  const taken = wins + losses;
+  const open = TOTAL_TRADES - taken;
+  const edge = taken > 0 ? ((wins/taken)*100) : 0;
+  const lockedProfit = wins * cfg.reward;
+  const lossExposure = losses * cfg.risk;
+  const target = WIN_TARGET * CHAPTERS * cfg.reward; // 32 × reward
+  const pct = target > 0 ? Math.min((lockedProfit/target)*100, 100) : 0;
+  const journal_count = trades.filter(t=>t.notes||t.entry).length;
+  return { wins, losses, taken, open, edge, lockedProfit, lossExposure, target, pct, journal_count, cfg };
+}
+
+function chapterStats(partId, chIdx) {
+  const cfg = PARTS_CONFIG[partId-1];
+  const trades = state.parts[partId].trades;
+  const start = chIdx * TRADES_PER_CH;
+  const chTrades = trades.slice(start, start + TRADES_PER_CH);
+  const wins = chTrades.filter(t=>t.state==='profit').length;
+  const losses = chTrades.filter(t=>t.state==='loss').length;
+  const taken = wins + losses;
+  const edge = taken > 0 ? ((wins/taken)*100) : 0;
+  return { wins, losses, taken, open: TRADES_PER_CH-taken, edge, trades: chTrades, start };
+}
+
+function fmt(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(3).replace(/\.?0+$/,'') + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(3).replace(/\.?0+$/,'') + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
+  return n.toLocaleString();
+}
+function fmtFull(n) { return n.toLocaleString() + ' UGX'; }
+function edgeColor(e) { if(e>=40) return 'var(--profit)'; if(e>=25) return 'var(--gold)'; return 'var(--loss)'; }
+
+// ═══════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════
+function renderNav() {
+  const nav = document.getElementById('part-nav');
+  nav.innerHTML = '';
+  PARTS_CONFIG.forEach(p => {
+    const s = partStats(p.id);
+    const tab = document.createElement('div');
+    tab.className = 'part-tab' + (activePart===p.id?' active':'');
+    const pct = Math.round(s.pct);
+    tab.innerHTML = `${p.label.split('—')[0].trim()} <span class="tab-badge">${pct}%</span>`;
+    tab.onclick = () => { activePart = p.id; renderAll(); };
+    nav.appendChild(tab);
+  });
+}
+
+function renderMain() {
+  const main = document.getElementById('main-content');
+  const p = activePart;
+  const cfg = PARTS_CONFIG[p-1];
+  const s = partStats(p);
+  const prevTarget = p > 1 ? WIN_TARGET * CHAPTERS * PARTS_CONFIG[p-2].reward : 0;
+  const isUnlocked = p === 1 || partStats(p-1).wins >= WIN_TARGET * CHAPTERS;
+
+  let html = '';
+
+  // ── PART HEADER
+  html += `<div class="part-header">
+    <div>
+      <div class="part-title">${cfg.label.replace('—','<span>—</span>')}</div>
+      <div class="part-subtitle">
+        Risk ${fmtFull(cfg.risk)} → Reward ${fmtFull(cfg.reward)} per trade &nbsp;·&nbsp; 1:3 R:R:R &nbsp;·&nbsp; 80 trades · 4 chapters of 20
+        ${!isUnlocked ? '<span class="tag locked" style="margin-left:8px">🔒 Complete Part '+(p-1)+' first</span>' : ''}
+      </div>
+    </div>
+    <div class="part-metrics">
+      <div class="pm"><div class="pm-label">Target</div><div class="pm-value gold">${fmt(s.target)}</div></div>
+      <div class="pm"><div class="pm-label">Locked in</div><div class="pm-value green">${fmt(s.lockedProfit)}</div></div>
+      <div class="pm"><div class="pm-label">Live edge</div><div class="pm-value" style="color:${edgeColor(s.edge)}">${s.edge.toFixed(1)}%</div></div>
+    </div>
+  </div>`;
+
+  // ── STATS ROW
+  html += `<div class="stats-row">
+    <div class="stat-card highlight">
+      <div class="stat-label">Profits locked</div>
+      <div class="stat-value">${s.wins}</div>
+      <div class="stat-sub">${WIN_TARGET * CHAPTERS} target · ${WIN_TARGET * CHAPTERS - s.wins > 0 ? WIN_TARGET * CHAPTERS - s.wins + ' remaining' : '✓ complete'}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Losses taken</div>
+      <div class="stat-value" style="color:var(--loss)">${s.losses}</div>
+      <div class="stat-sub">${LOSS_EXPECTED * CHAPTERS} budgeted · ${s.lossExposure > 0 ? '−' + fmt(s.lossExposure) : '0'} UGX</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Trades taken</div>
+      <div class="stat-value">${s.taken}</div>
+      <div class="stat-sub">${TOTAL_TRADES} total · ${s.open} open</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Live edge</div>
+      <div class="stat-value" style="color:${edgeColor(s.edge)}">${s.edge.toFixed(1)}%</div>
+      <div class="stat-sub">Target ≥ ${EDGE_TARGET}%
+        <div class="edge-bar-wrap"><div class="edge-bar" style="width:${Math.min(s.edge,100)}%;background:${edgeColor(s.edge)}"></div></div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Locked profit</div>
+      <div class="stat-value" style="color:var(--profit)">${fmt(s.lockedProfit)}</div>
+      <div class="stat-sub">UGX secured</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Loss exposure</div>
+      <div class="stat-value" style="color:var(--loss)">${fmt(s.lossExposure)}</div>
+      <div class="stat-sub">From mother capital</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Journaled</div>
+      <div class="stat-value" style="color:var(--gold)">${s.journal_count}</div>
+      <div class="stat-sub">of ${s.taken} taken trades</div>
+    </div>
+  </div>`;
+
+  // ── PROGRESS BAR
+  html += `<div class="progress-section">
+    <div class="progress-header">
+      <span class="progress-label">Part progress — ${s.wins} of ${WIN_TARGET*CHAPTERS} profits secured</span>
+      <span class="progress-count">${s.pct.toFixed(1)}%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill profit" style="width:${s.pct}%"></div>
+    </div>
+    <div class="progress-markers">
+      <span class="progress-marker">0</span>
+      <span class="progress-marker">Ch.1 (8)</span>
+      <span class="progress-marker">Ch.2 (16)</span>
+      <span class="progress-marker">Ch.3 (24)</span>
+      <span class="progress-marker">32</span>
+    </div>
+  </div>`;
+
+  // ── CHAPTERS
+  html += `<div class="chapters-grid" id="chapters-grid">`;
+  for(let c=0; c<CHAPTERS; c++) {
+    const ch = chapterStats(p, c);
+    const edgeStr = ch.taken > 0 ? ch.edge.toFixed(1) + '%' : '—';
+    const edgeCol = ch.taken > 0 ? edgeColor(ch.edge) : 'var(--text3)';
+    html += `<div class="chapter-card">
+      <div class="chapter-header">
+        <span class="chapter-name">Chapter ${c+1}</span>
+        <span class="chapter-edge" style="color:${edgeCol}">Edge: ${edgeStr}</span>
+      </div>
+      <div class="chapter-body">
+        <div class="trade-grid">`;
+    for(let i=0; i<TRADES_PER_CH; i++) {
+      const gi = ch.start + i;
+      const t = state.parts[p].trades[gi];
+      const hasJ = !!(t.notes||t.entry||t.pair!=='XAUUSD');
+      const stClass = t.state==='profit'?' profit':t.state==='loss'?' loss':'';
+      const sym = t.state==='profit'?'✓':t.state==='loss'?'✕':'';
+      html += `<div class="circle${stClass}${hasJ?' has-journal':''}" data-part="${p}" data-idx="${gi}" onclick="cycleCircle(${p},${gi})" title="Trade ${gi+1} — click to cycle, right-click to journal">${sym}</div>`;
+    }
+    html += `</div>
+        <div class="chapter-stats">
+          <span class="ch-stat"><span class="w">${ch.wins}</span> wins</span>
+          <span class="ch-stat"><span class="l">${ch.losses}</span> losses</span>
+          <span class="ch-stat"><span class="o">${ch.open}</span> open</span>
+          <span class="ch-stat" style="font-size:10px;color:var(--text3)">${ch.wins >= WIN_TARGET ? '<span style="color:var(--profit)">✓ Target met</span>' : WIN_TARGET - ch.wins + ' to target'}</span>
+        </div>
+      </div>
+    </div>`;
+  }
+  html += `</div>`;
+
+  // ── PERFORMANCE CHART
+  html += `<div class="chart-section">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Performance over time</div>
+        <div class="chart-subtitle">Edge % and locked capital by trade sequence</div>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="perf-chart"></canvas></div>
+  </div>`;
+
+  // ── MATH BREAKDOWN
+  html += `<div class="math-panel">
+    <h3>Mathematical breakdown — Part ${p}</h3>
+    <div class="math-row"><span class="mk">Risk per trade</span><span class="mv red">${fmtFull(cfg.risk)}</span></div>
+    <div class="math-row"><span class="mk">Reward per trade (1:3)</span><span class="mv green">${fmtFull(cfg.reward)}</span></div>
+    <div class="math-row"><span class="mk">Wins needed (8/ch × 4ch)</span><span class="mv">${WIN_TARGET * CHAPTERS} profits</span></div>
+    <div class="math-row"><span class="mk">Expected losses (12/ch × 4ch)</span><span class="mv red">48 losses = ${fmtFull(LOSS_EXPECTED * CHAPTERS * cfg.risk)}</span></div>
+    <div class="math-row"><span class="mk">Target (32 × ${fmt(cfg.reward)})</span><span class="mv gold">${fmtFull(s.target)}</span></div>
+    <div class="math-row"><span class="mk">Current locked profit</span><span class="mv green">${fmtFull(s.lockedProfit)}</span></div>
+    <div class="math-row"><span class="mk">Remaining to target</span><span class="mv">${fmtFull(Math.max(0, s.target - s.lockedProfit))}</span></div>
+    <div class="math-row"><span class="mk">Max loss exposure (48 × ${fmt(cfg.risk)})</span><span class="mv red">${fmtFull(LOSS_EXPECTED * CHAPTERS * cfg.risk)}</span></div>
+    ${p < 6 ? `<div class="math-row"><span class="mk">→ This target becomes Part ${p+1} mother capital</span><span class="mv gold">${fmtFull(s.target)}</span></div>` : `<div class="math-row"><span class="mk">→ FINAL WEALTH TARGET</span><span class="mv gold">${fmtFull(s.target)}</span></div>`}
+  </div>`;
+
+  // ── RULES (editable)
+  html += `<div class="rules-section">
+    <h3>Trading Rules — Part ${p} <span style="font-size:11px;font-weight:400;color:var(--text3)">(click any rule to edit)</span></h3>
+    <div class="rules-grid">`;
+  (state.parts[p].rules || DEFAULT_RULES).forEach((r,i) => {
+    html += `<div class="rule-field">
+      <span class="rule-num">${String(i+1).padStart(2,'0')}</span>
+      <input class="rule-input" value="${r.replace(/"/g,'&quot;')}" onchange="updateRule(${p},${i},this.value)" placeholder="Rule ${i+1}">
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  // ── PARTS OVERVIEW TABLE
+  html += `<div class="parts-overview">
+    <div class="parts-overview-header">Full Protocol Overview — All 6 Parts</div>
+    <table class="parts-table">
+      <thead><tr>
+        <th>Part</th><th>Mother Capital</th><th>Risk/Trade</th><th>Reward/Trade</th>
+        <th>Target (32W)</th><th>Progress</th><th>Edge</th><th>Status</th>
+      </tr></thead>
+      <tbody>`;
+  let runningCap = 0;
+  PARTS_CONFIG.forEach((pc,i) => {
+    const ps = partStats(pc.id);
+    const target = WIN_TARGET * CHAPTERS * pc.reward;
+    const motherCap = i === 0 ? 0 : WIN_TARGET * CHAPTERS * PARTS_CONFIG[i-1].reward;
+    const isActive = pc.id === activePart;
+    const isDone = ps.wins >= WIN_TARGET * CHAPTERS;
+    const statusTag = isDone ? '<span class="tag completed">✓ Done</span>' : isActive ? '<span class="tag active">Active</span>' : '<span class="tag locked">Locked</span>';
+    html += `<tr class="${isActive?'part-row-active':''}" onclick="activePart=${pc.id};renderAll()">
+      <td><strong>Part ${pc.id}</strong></td>
+      <td class="mono">${motherCap > 0 ? fmt(motherCap) + ' UGX' : '—'}</td>
+      <td class="mono red">${fmt(pc.risk)}</td>
+      <td class="mono green">${fmt(pc.reward)}</td>
+      <td class="mono gold">${fmt(target)}</td>
+      <td><div style="font-size:11px;font-family:var(--mono)">${ps.wins}/${WIN_TARGET*CHAPTERS}</div><div class="mini-prog"><div class="mini-prog-fill" style="width:${ps.pct}%"></div></div></td>
+      <td class="mono" style="color:${edgeColor(ps.edge)}">${ps.taken>0?ps.edge.toFixed(1)+'%':'—'}</td>
+      <td>${statusTag}</td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+
+  main.innerHTML = html;
+
+  // Add right-click for journal
+  document.querySelectorAll('.circle').forEach(el => {
+    el.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      const pt = parseInt(this.dataset.part);
+      const idx = parseInt(this.dataset.idx);
+      openJournal(pt, idx);
+    });
+  });
+
+  buildChart(p);
+}
+
+function buildChart(partId) {
+  const cfg = PARTS_CONFIG[partId-1];
+  const trades = state.parts[partId].trades;
+  let wins=0, losses=0;
+  const labels=[], edgeData=[], capitalData=[];
+  trades.forEach((t,i) => {
+    if(t.state==='profit') wins++;
+    else if(t.state==='loss') losses++;
+    const taken=wins+losses;
+    if(taken>0 && (t.state!=='open')) {
+      labels.push(`T${i+1}`);
+      edgeData.push(parseFloat(((wins/taken)*100).toFixed(1)));
+      capitalData.push(wins * cfg.reward);
+    }
+  });
+  const ctx = document.getElementById('perf-chart');
+  if(!ctx) return;
+  if(chart) chart.destroy();
+  if(labels.length === 0) {
+    ctx.getContext('2d').clearRect(0,0,ctx.width,ctx.height);
+    return;
+  }
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Edge %',
+          data: edgeData,
+          borderColor: '#3ddc84',
+          backgroundColor: 'rgba(61,220,132,0.08)',
+          borderWidth: 2,
+          pointRadius: 3,
+          pointBackgroundColor: '#3ddc84',
+          tension: 0.3,
+          fill: true,
+          yAxisID: 'y1',
+        },
+        {
+          label: 'Locked Capital (UGX)',
+          data: capitalData,
+          borderColor: '#228B22',
+          backgroundColor: 'rgba(34,139,34,0.06)',
+          borderWidth: 2,
+          pointRadius: 3,
+          pointBackgroundColor: '#228B22',
+          tension: 0.3,
+          fill: false,
+          yAxisID: 'y2',
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#8fa896', font: { family: 'Inter', size: 11 }, boxWidth: 12 }
+        },
+        tooltip: {
+          backgroundColor: '#1c2a1f',
+          borderColor: '#2a3d2f',
+          borderWidth: 1,
+          titleColor: '#e8f0ea',
+          bodyColor: '#8fa896',
+          callbacks: {
+            label: function(ctx) {
+              if(ctx.datasetIndex===0) return ` Edge: ${ctx.parsed.y.toFixed(1)}%`;
+              return ` Capital: ${ctx.parsed.y.toLocaleString()} UGX`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#556b5c', font: { size: 10 } }, grid: { color: '#1f3025' } },
+        y1: {
+          position: 'left',
+          ticks: { color: '#3ddc84', font: { size: 10 }, callback: v => v.toFixed(0)+'%' },
+          grid: { color: '#1f3025' },
+          min: 0, max: 100,
+          title: { display: true, text: 'Edge %', color: '#3ddc84', font: { size: 10 } }
+        },
+        y2: {
+          position: 'right',
+          ticks: { color: '#228B22', font: { size: 10 }, callback: v => fmt(v) },
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: 'Capital UGX', color: '#228B22', font: { size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════
+// INTERACTIONS
+// ═══════════════════════════════════════════════
+function cycleCircle(partId, tradeIdx) {
+  const t = state.parts[partId].trades[tradeIdx];
+  if(t.state==='open') t.state='profit';
+  else if(t.state==='profit') t.state='loss';
+  else t.state='open';
+  saveState();
+  renderAll();
+  // Auto-open journal on first interaction
+  if(t.state !== 'open') openJournal(partId, tradeIdx);
+}
+
+function updateRule(partId, ruleIdx, val) {
+  if(!state.parts[partId].rules) state.parts[partId].rules = [...DEFAULT_RULES];
+  state.parts[partId].rules[ruleIdx] = val;
+  saveState();
+}
+
+// ═══════════════════════════════════════════════
+// JOURNAL DRAWER
+// ═══════════════════════════════════════════════
+function openJournal(partId, tradeIdx) {
+  activeJournalTrade = { partId, tradeIdx };
+  const t = state.parts[partId].trades[tradeIdx];
+  const cfg = PARTS_CONFIG[partId-1];
+  const ch = Math.floor(tradeIdx / TRADES_PER_CH) + 1;
+  const tradeNum = tradeIdx + 1;
+  const stateLabel = t.state==='profit'?'🟢 Profit':t.state==='loss'?'🔴 Loss':'⬜ Open';
+
+  document.getElementById('drawer-title').textContent = `Trade #${tradeNum} — Part ${partId} Ch.${ch}`;
+  document.getElementById('drawer-trade-num').textContent = `${stateLabel} · Risk: ${fmtFull(cfg.risk)} · Reward: ${fmtFull(cfg.reward)}`;
+
+  document.getElementById('drawer-body').innerHTML = `
+    <div class="divider-label">Outcome</div>
+    <div class="outcome-picker">
+      <button class="outcome-btn profit ${t.state==='profit'?'active':''}" onclick="setOutcome('profit')">✓ Profit</button>
+      <button class="outcome-btn loss ${t.state==='loss'?'active':''}" onclick="setOutcome('loss')">✕ Loss</button>
+      <button class="outcome-btn open ${t.state==='open'?'active':''}" onclick="setOutcome('open')">— Open</button>
+    </div>
+    <div class="divider-label">Trade Details</div>
+    <div class="field-row">
+      <div class="field"><label>Pair</label><input id="j-pair" value="${t.pair||'XAUUSD'}" placeholder="XAUUSD"></div>
+      <div class="field"><label>Lot size</label><input id="j-lot" value="${t.lot||'0.01'}" placeholder="0.01"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Entry price</label><input id="j-entry" value="${t.entry}" placeholder="e.g. 3245.50"></div>
+      <div class="field"><label>Date & time</label><input id="j-time" type="datetime-local" value="${t.time}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Stop loss</label><input id="j-sl" value="${t.sl}" placeholder="e.g. 3240.00"></div>
+      <div class="field"><label>Take profit</label><input id="j-tp" value="${t.tp}" placeholder="e.g. 3260.50"></div>
+    </div>
+    <div class="field">
+      <label>Session</label>
+      <select id="j-session">
+        <option value="" ${!t.session?'selected':''}>— Select session</option>
+        <option value="London" ${t.session==='London'?'selected':''}>London</option>
+        <option value="New York" ${t.session==='New York'?'selected':''}>New York</option>
+        <option value="London/NY Overlap" ${t.session==='London/NY Overlap'?'selected':''}>London/NY Overlap</option>
+        <option value="Asia" ${t.session==='Asia'?'selected':''}>Asia</option>
+      </select>
+    </div>
+    <div class="divider-label">Confluence & Analysis</div>
+    <div class="field"><label>Confluence factors (POI, OB, FVG, structure...)</label><textarea id="j-confluence" placeholder="What did you see? E.g. Daily bullish OB respected, 4H FVG filled, session high swept, NYC open momentum...">${t.confluence}</textarea></div>
+    <div class="field"><label>Additional notes / post-trade review</label><textarea id="j-notes" placeholder="What went well? What could improve? Emotions? Execution quality?">${t.notes}</textarea></div>
+    <div class="field"><label>Edge confirmation (auto-calc)</label>
+      <input readonly value="Live edge at this trade: ${calcEdgeAtTrade(partId, tradeIdx)}%" style="color:var(--accent);cursor:default;">
+    </div>
+  `;
+
+  document.getElementById('journal-overlay').classList.add('open');
+  document.getElementById('journal-drawer').classList.add('open');
+}
+
+function calcEdgeAtTrade(partId, tradeIdx) {
+  const trades = state.parts[partId].trades.slice(0, tradeIdx+1);
+  const wins = trades.filter(t=>t.state==='profit').length;
+  const taken = trades.filter(t=>t.state!=='open').length;
+  return taken > 0 ? ((wins/taken)*100).toFixed(1) : '0.0';
+}
+
+function setOutcome(outcome) {
+  if(!activeJournalTrade) return;
+  const {partId, tradeIdx} = activeJournalTrade;
+  state.parts[partId].trades[tradeIdx].state = outcome;
+  document.querySelectorAll('.outcome-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.outcome-btn.${outcome}`).classList.add('active');
+  document.getElementById('drawer-title').textContent = `Trade #${tradeIdx+1} — Part ${partId} Ch.${Math.floor(tradeIdx/TRADES_PER_CH)+1}`;
+  const stateLabel = outcome==='profit'?'🟢 Profit':outcome==='loss'?'🔴 Loss':'⬜ Open';
+  document.getElementById('drawer-trade-num').innerHTML = document.getElementById('drawer-trade-num').innerHTML.replace(/[🟢🔴⬜]\s\w+/, stateLabel);
+  saveState();
+}
+
+function saveJournalEntry() {
+  if(!activeJournalTrade) return;
+  const {partId, tradeIdx} = activeJournalTrade;
+  const t = state.parts[partId].trades[tradeIdx];
+  t.pair = document.getElementById('j-pair').value;
+  t.lot = document.getElementById('j-lot').value;
+  t.entry = document.getElementById('j-entry').value;
+  t.time = document.getElementById('j-time').value;
+  t.sl = document.getElementById('j-sl').value;
+  t.tp = document.getElementById('j-tp').value;
+  t.session = document.getElementById('j-session').value;
+  t.confluence = document.getElementById('j-confluence').value;
+  t.notes = document.getElementById('j-notes').value;
+  saveState();
+  renderAll();
+  closeJournal();
+  showToast('✓ Journal entry saved');
+}
+
+function closeJournal() {
+  document.getElementById('journal-overlay').classList.remove('open');
+  document.getElementById('journal-drawer').classList.remove('open');
+  activeJournalTrade = null;
+}
+
+// ═══════════════════════════════════════════════
+// EXPORT / IMPORT
+// ═══════════════════════════════════════════════
+function doExport() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bluewhale_a6mbp_backup_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  closeModal('export-modal');
+  showToast('✓ Backup downloaded');
+}
+
+function importData() {
+  document.getElementById('import-input').click();
+}
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      if(imported.parts) {
+        state = imported;
+        saveState();
+        renderAll();
+        showToast('✓ Data imported successfully');
+      } else {
+        showToast('⚠ Invalid backup file');
+      }
+    } catch(err) {
+      showToast('⚠ Could not read file');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ═══════════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════════
+function openExportModal() { document.getElementById('export-modal').classList.add('open'); }
+function openDeployModal() { document.getElementById('deploy-modal').classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.getElementById('export-modal').addEventListener('click', function(e) {
+  if(e.target===this) closeModal('export-modal');
+});
+document.getElementById('deploy-modal').addEventListener('click', function(e) {
+  if(e.target===this) closeModal('deploy-modal');
+});
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+function renderAll() {
+  renderNav();
+  renderMain();
+}
+
+renderAll();
+</script>
+</body>
+</html>
